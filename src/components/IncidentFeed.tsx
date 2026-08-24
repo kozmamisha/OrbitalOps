@@ -1,107 +1,60 @@
-import { useEffect, useState } from 'react';
-import { getData } from '../api/client';
-import { formatTimestamp, severityColor } from '../utils';
+import { useState } from 'react';
+import { useApiResource } from '../hooks/useApiResource';
+import Panel from './Panel';
+import { severityColorFor, sortBySeverity, visibleIncidents } from '../domain/incidents';
+import { formatTimestamp } from '../domain/format';
+import type { Incident, IncidentsResponse } from '../api/types';
 
-// Incident feed. Fetch logic copied from CrewPanel (which was copied from
-// Dashboard). This one silently swallows errors after the retries run out,
-// which ops has complained about twice.
+// Stable fallback: a terminal fetch failure resolves to an empty feed rather
+// than surfacing an error (the historical "swallow" behavior ops relies on).
+const EMPTY_INCIDENTS: IncidentsResponse = { updated: '', items: [] };
 
 export default function IncidentFeed() {
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [retryCount, setRetryCount] = useState(0);
+  const { data, loading, error, reload } = useApiResource<IncidentsResponse>('incidents', { fallback: EMPTY_INCIDENTS });
   const [showResolved, setShowResolved] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError('');
-    getData('incidents')
-      .then((result) => {
-        if (cancelled) return;
-        setData(result);
-        setLoading(false);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        if (retryCount < 2) {
-          setTimeout(() => setRetryCount(retryCount + 1), 1500);
-        } else {
-          // swallow the error, just stop loading
-          setData({ items: [] });
-          setLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [retryCount]);
-
-  if (loading) {
-    return (
-      <section className="panel">
-        <h2>Incidents</h2>
-        <div className="panel-loading">
-          <div className="spinner" />
-          <p>Loading incident feed…</p>
-        </div>
-      </section>
-    );
-  }
-
-  if (error) {
-    return (
-      <section className="panel">
-        <h2>Incidents</h2>
-        <div className="panel-error">
-          <p>⚠ {error}</p>
-          <button onClick={() => setRetryCount(0)}>Retry</button>
-        </div>
-      </section>
-    );
-  }
-
-  if (!data) {
-    return null;
-  }
-
-  const items = data.items.filter((i: any) => showResolved || !i.resolved);
-  const rank: Record<string, number> = { critical: 0, warning: 1, info: 2 };
-  items.sort((a: any, b: any) => {
-    const ra = rank[a.severity] !== undefined ? rank[a.severity] : 3;
-    const rb = rank[b.severity] !== undefined ? rank[b.severity] : 3;
-    if (ra !== rb) return ra - rb;
-    return a.timestamp < b.timestamp ? 1 : -1;
-  });
-
   return (
-    <section className="panel">
-      <h2>
-        Incidents
-        <label className="toggle">
-          <input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} />
-          show resolved
-        </label>
-      </h2>
-      <ul className="incident-list">
-        {items.map((inc: any) => (
-          <li key={inc.id} className={inc.resolved ? 'incident-row incident-resolved' : 'incident-row'}>
-            <span className="incident-sev" style={{ background: severityColor(inc.severity) }}>
-              {inc.severity}
-            </span>
-            <div className="incident-main">
-              <span className="incident-title">
-                {inc.id} · {inc.title}
-              </span>
-              <span className="incident-meta">
-                {inc.system} · {formatTimestamp(inc.timestamp)} · {inc.resolved ? 'resolved' : 'open'}
-              </span>
-            </div>
-          </li>
-        ))}
-        {items.length === 0 && <li className="incident-empty">No incidents to show.</li>}
-      </ul>
-    </section>
+    <Panel title="Incidents" loading={loading} error={error} loadingText="Loading incident feed…" onRetry={reload}>
+      {data && (
+        <>
+          <h2>
+            Incidents
+            <label className="toggle">
+              <input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} />
+              show resolved
+            </label>
+          </h2>
+          <IncidentList items={sortBySeverity(visibleIncidents(data.items, showResolved))} />
+        </>
+      )}
+    </Panel>
+  );
+}
+
+function IncidentList({ items }: { items: Incident[] }) {
+  return (
+    <ul className="incident-list">
+      {items.map((inc) => (
+        <IncidentRow key={inc.id} incident={inc} />
+      ))}
+      {items.length === 0 && <li className="incident-empty">No incidents to show.</li>}
+    </ul>
+  );
+}
+
+function IncidentRow({ incident }: { incident: Incident }) {
+  return (
+    <li className={incident.resolved ? 'incident-row incident-resolved' : 'incident-row'}>
+      <span className="incident-sev" style={{ background: severityColorFor(incident.severity) }}>
+        {incident.severity}
+      </span>
+      <div className="incident-main">
+        <span className="incident-title">
+          {incident.id} · {incident.title}
+        </span>
+        <span className="incident-meta">
+          {incident.system} · {formatTimestamp(incident.timestamp)} · {incident.resolved ? 'resolved' : 'open'}
+        </span>
+      </div>
+    </li>
   );
 }

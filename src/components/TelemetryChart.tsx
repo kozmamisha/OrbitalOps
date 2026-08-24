@@ -1,123 +1,54 @@
-import { useEffect, useState } from 'react';
-import { getData } from '../api/client';
+import { useState } from 'react';
+import { useApiResource } from '../hooks/useApiResource';
+import Panel from './Panel';
+import { downsample, seriesStats, sparklineCoords } from '../domain/telemetry';
+import { CHART_STROKE, O2, SPARKLINE_MAX_POINTS } from '../config';
+import type { TelemetryResponse, TelemetrySeriesKey } from '../api/types';
 
-// Telemetry sparklines. Fetch logic copied from CrewPanel. This copy
-// forgot the cancellation guard on unmount -- nobody has noticed yet
-// because the panel never unmounts.
-
-// same value as Dashboard's POLL_INTERVAL; keep them in sync by hand
-const REFRESH_MS = 5000;
+const CHART_W = 320;
+const CHART_H = 80;
 
 export default function TelemetryChart() {
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [retryCount, setRetryCount] = useState(0);
-  const [selected, setSelected] = useState('o2');
+  const { data, loading, error, reload } = useApiResource<TelemetryResponse>('telemetry');
+  const [selected, setSelected] = useState<TelemetrySeriesKey>('o2');
+  return (
+    <Panel title="Telemetry" loading={loading} error={error} loadingText="Loading telemetry…" onRetry={reload}>
+      {data && <TelemetryBody data={data} selected={selected} onSelect={setSelected} />}
+    </Panel>
+  );
+}
 
-  useEffect(() => {
-    setLoading(true);
-    setError('');
-    getData('telemetry')
-      .then((result) => {
-        setData(result);
-        setLoading(false);
-      })
-      .catch((err) => {
-        if (retryCount < 3) {
-          setTimeout(() => setRetryCount(retryCount + 1), 1000);
-        } else {
-          setError(String(err && err.message ? err.message : err));
-          setLoading(false);
-        }
-      });
-  }, [retryCount]);
+interface BodyProps {
+  data: TelemetryResponse;
+  selected: TelemetrySeriesKey;
+  onSelect: (key: TelemetrySeriesKey) => void;
+}
 
-  if (loading) {
-    return (
-      <section className="panel">
-        <h2>Telemetry</h2>
-        <div className="panel-loading">
-          <div className="spinner" />
-          <p>Loading telemetry…</p>
-        </div>
-      </section>
-    );
-  }
-
-  if (error) {
-    return (
-      <section className="panel">
-        <h2>Telemetry</h2>
-        <div className="panel-error">
-          <p>⚠ {error}</p>
-          <button onClick={() => setRetryCount(0)}>Retry</button>
-        </div>
-      </section>
-    );
-  }
-
-  if (!data) {
-    return null;
-  }
-
+function TelemetryBody({ data, selected, onSelect }: BodyProps) {
   const series = data.series[selected];
-  let points = series.points;
-
-  // downsample to at most 12 points so the sparkline stays readable
-  // (utils.ts has downsampleTelemetry but this predates it)
-  if (points.length > 12) {
-    const bucketSize = points.length / 12;
-    const reduced: number[] = [];
-    for (let i = 0; i < 12; i++) {
-      const start = Math.floor(i * bucketSize);
-      const end = Math.floor((i + 1) * bucketSize);
-      let sum = 0;
-      let count = 0;
-      for (let j = start; j < end && j < points.length; j++) {
-        sum += points[j];
-        count++;
-      }
-      reduced.push(count > 0 ? sum / count : points[start]);
-    }
-    points = reduced;
-  }
-
-  const min = Math.min(...points);
-  const max = Math.max(...points);
-  const range = max - min || 1;
-  const w = 320;
-  const h = 80;
-  const step = w / (points.length - 1);
-  const coords = points
-    .map((p: number, i: number) => {
-      const x = (i * step).toFixed(1);
-      const y = (h - ((p - min) / range) * (h - 8) - 4).toFixed(1);
-      return x + ',' + y;
-    })
-    .join(' ');
-
-  // threshold breach computed during render, hardcoded floor again
-  const latest = points[points.length - 1];
-  const breach = selected === 'o2' && latest < 19.5;
+  const points = downsample(series.points, SPARKLINE_MAX_POINTS);
+  const { min, max, latest } = seriesStats(points);
+  const coords = sparklineCoords(points, CHART_W, CHART_H);
+  const breach = selected === 'o2' && latest < O2.critical;
+  const keys = Object.keys(data.series) as TelemetrySeriesKey[];
 
   return (
-    <section className="panel">
+    <>
       <h2>Telemetry</h2>
       <div className="chart-tabs">
-        {Object.keys(data.series).map((key) => (
+        {keys.map((key) => (
           <button
             key={key}
             className={key === selected ? 'chart-tab chart-tab-active' : 'chart-tab'}
-            onClick={() => setSelected(key)}
+            onClick={() => onSelect(key)}
           >
             {data.series[key].label}
           </button>
         ))}
       </div>
       <div className="chart-body">
-        <svg viewBox={'0 0 ' + w + ' ' + h} className="sparkline" preserveAspectRatio="none">
-          <polyline points={coords} fill="none" stroke={breach ? '#ff4d4d' : '#4da3ff'} strokeWidth="2" />
+        <svg viewBox={'0 0 ' + CHART_W + ' ' + CHART_H} className="sparkline" preserveAspectRatio="none">
+          <polyline points={coords} fill="none" stroke={breach ? CHART_STROKE.breach : CHART_STROKE.normal} strokeWidth="2" />
         </svg>
         <div className="chart-stats">
           <span>
@@ -128,6 +59,6 @@ export default function TelemetryChart() {
           {breach && <span className="chart-breach">below floor!</span>}
         </div>
       </div>
-    </section>
+    </>
   );
 }
