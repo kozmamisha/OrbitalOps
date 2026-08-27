@@ -1,7 +1,7 @@
 // Data models for the station API. Every payload served from public/api/ has a
 // complete interface here — the fetch client is generic over these types.
 
-export type ApiPath = 'station' | 'telemetry' | 'crew' | 'incidents';
+export type ApiPath = 'station' | 'telemetry' | 'crew' | 'incidents' | 'fuel';
 
 export interface Station {
   id: string;
@@ -66,4 +66,17 @@ export interface Incident {
 export interface IncidentsResponse {
   updated: string;
   items: Incident[];
+}
+
+export interface FuelTank {
+  id: string;
+  type: string;
+  capacityKg: number;
+  currentKg: number;
+}
+
+export interface FuelResponse {
+  updated: string;
+  tanks: FuelTank[];
+  dailyConsumptionKg: number;
 }

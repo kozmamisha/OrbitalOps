@@ -3,8 +3,9 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import CrewPanel from './CrewPanel';
 import TelemetryChart from './TelemetryChart';
 import IncidentFeed from './IncidentFeed';
+import FuelReserves from './FuelReserves';
 import { useApiResource } from '../hooks/useApiResource';
-import type { CrewResponse, IncidentsResponse, TelemetryResponse } from '../api/types';
+import type { CrewResponse, FuelResponse, IncidentsResponse, TelemetryResponse } from '../api/types';
 
 vi.mock('../hooks/useApiResource');
 const mockHook = vi.mocked(useApiResource);
@@ -88,4 +89,25 @@ test('IncidentFeed shows the empty state when there is nothing to show', () => {
   mockHook.mockReturnValue(resolved<IncidentsResponse>({ updated: '', items: [] }));
   render(<IncidentFeed />);
   expect(screen.getByText('No incidents to show.')).toBeTruthy();
+});
+
+const fuel: FuelResponse = {
+  updated: '',
+  tanks: [
+    { id: 'main-a', type: 'hydrazine', capacityKg: 1200, currentKg: 830 },
+    { id: 'main-b', type: 'hydrazine', capacityKg: 1200, currentKg: 764 },
+    { id: 'rcs', type: 'cold-gas', capacityKg: 300, currentKg: 211 },
+  ],
+  dailyConsumptionKg: 14.2,
+};
+
+test('FuelReserves renders days remaining, totals and per-tank rows', () => {
+  mockHook.mockReturnValue(resolved(fuel));
+  render(<FuelReserves />);
+  expect(screen.getByText('127')).toBeTruthy(); // floor(1805 / 14.2)
+  expect(screen.getByText('1805 kg')).toBeTruthy();
+  expect(screen.getByText('14.2 kg/day')).toBeTruthy();
+  expect(screen.getByText('main-a')).toBeTruthy();
+  expect(screen.getByText('830/1200 kg · 69%')).toBeTruthy();
+  expect(screen.getByText('rcs')).toBeTruthy();
 });

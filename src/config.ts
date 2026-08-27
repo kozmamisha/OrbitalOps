@@ -20,6 +20,9 @@ export const SLEEP = { bad: 6, warn: 7 } as const;
 
 export const RESUPPLY = { badDays: 7, warnDays: 14 } as const;
 
+// Fuel runway thresholds (days of fuel remaining), newest → oldest tank drain.
+export const FUEL = { criticalDays: 30, warnDays: 60 } as const;
+
 export const TREND = { o2Delta: 0.15, powerDelta: 2, lookback: 4 } as const;
 
 export const SPARKLINE_MAX_POINTS = 12;
