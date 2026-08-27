@@ -222,7 +222,8 @@ button {
 }
 
 .crew-list,
-.incident-list {
+.incident-list,
+.fuel-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -373,4 +374,86 @@ button {
 .old-dashboard {
   padding: 20px;
   font-family: serif;
+}
+
+.fuel-summary {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.fuel-metric {
+  display: flex;
+  flex-direction: column;
+}
+
+.fuel-metric-value {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.fuel-metric-value.tile-ok { color: var(--ok); }
+.fuel-metric-value.tile-warn { color: var(--warn); }
+.fuel-metric-value.tile-bad { color: var(--bad); }
+
+.fuel-metric-label {
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.fuel-list {
+  margin-top: 12px;
+}
+
+.fuel-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.fuel-row:last-child {
+  border-bottom: none;
+}
+
+.fuel-tank-main {
+  display: flex;
+  flex-direction: column;
+  width: 90px;
+  flex-shrink: 0;
+}
+
+.fuel-tank-name {
+  font-weight: 600;
+}
+
+.fuel-tank-type {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.fuel-bar {
+  flex: 1;
+  height: 8px;
+  background: #0d1322;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.fuel-bar-fill {
+  height: 100%;
+  background: var(--accent);
+}
+
+.fuel-tank-kg {
+  color: var(--muted);
+  font-size: 11px;
+  width: 150px;
+  text-align: right;
+  flex-shrink: 0;
 }
